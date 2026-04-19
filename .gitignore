@@ -1,0 +1,48 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# --- Virtual environments ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Local secrets / env ---
+.env
+.env.*
+!.env.example
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- IDE ---
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# --- ML artifacts (too large for normal GitHub pushes; train locally) ---
+# mask_detector.h5 is often 100+ MB (GitHub file limit 100 MB).
+model/*.h5
+
+# --- Training data (many images; keep out of git — use README links) ---
+dataset/
+
+# --- Generated at runtime / by training (optional to track) ---
+detections_log.csv
+confusion_matrix.png

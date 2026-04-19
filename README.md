@@ -5,7 +5,7 @@ Production-style mini-project for **binary classification** of face regions: **M
 ## Project layout
 
 ```text
-face_mask_detection/
+MaskGuard-AI/
 ├── dataset/
 │   ├── with_mask/
 │   └── without_mask/
@@ -46,7 +46,7 @@ face_mask_detection/
 
 **What breaks if misused**
 
-- Opening `face_mask_detection.html` as **`file://`** → `fetch` to the API fails (browser security / wrong origin).
+- Opening `web/index.html` as **`file://`** → `fetch` to the API fails (browser security / wrong origin).
 - **No trained model** → API returns **503** with `ok: false` and `error`; UI shows the error text in the status line.
 - **Wrong field name** (not `image`) → **400** from `/api/predict`.
 - **CLI scripts** (`detect_mask_video.py`, `detect_mask_image.py`) do **not** use Flask; they load the model directly and still work if the API is not running.
@@ -54,7 +54,7 @@ face_mask_detection/
 ## Install dependencies
 
 ```bash
-cd face_mask_detection
+cd MaskGuard-AI
 pip install -r requirements.txt
 ```
 
@@ -91,7 +91,7 @@ See the commented block in `train_model.py` for `build_mobilenet_transfer_model(
 The UI lives at **`web/index.html`** inside this folder. Run the server and use the URL it prints (your browser opens automatically).
 
 1. Train so `model/mask_detector.h5` exists.
-2. From `face_mask_detection/`:
+2. From `MaskGuard-AI/`:
 
 ```bash
 python api_server.py
@@ -139,7 +139,7 @@ Prints metrics and saves `confusion_matrix.png`.
 
 ## Tests
 
-From `face_mask_detection/`:
+From `MaskGuard-AI/`:
 
 ```bash
 pytest tests/ -v
@@ -224,5 +224,9 @@ If you want **Vercel + separate API**, the next step is: **enable CORS** on Flas
 
 - **Haar cascade:** OpenCV’s `haarcascade_frontalface_default.xml` (bundled under `haarcascades/`).
 - **Datasets:** follow RMFD / Kaggle license terms.
-#   M a s k G u a r d - A I  
- 
+
+## GitHub and large files
+
+The trained weights file `model/mask_detector.h5` is often **over 100 MB**. GitHub rejects single blobs above **100 MB**, so you cannot push that file in a normal commit unless you use **[Git Large File Storage (LFS)](https://git-lfs.github.com/)** or host the weights elsewhere (e.g. a release attachment, Google Drive, Hugging Face Hub).
+
+This repository’s `.gitignore` excludes **`.venv/`**, **`dataset/`**, **`model/*.h5`**, caches, and common IDE folders so clones stay small. After cloning, run `pip install -r requirements.txt`, add data under `dataset/`, then `python train_model.py` to recreate `model/mask_detector.h5`.

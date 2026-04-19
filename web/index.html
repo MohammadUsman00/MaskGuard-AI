@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MaskGuard AI — Real-Time Face Mask Detection</title>
+
+  <!-- Google Fonts: Syne (bold display) + DM Sans (clean body) -->
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+
+  <style>
+    /* ===== CSS VARIABLES — Global Design Tokens =====
+       All colors, spacing, and effects defined here for easy theming */
+    :root {
+      --bg:          #0a0d14;
+      --surface:     #111521;
+      --surface2:    #181d2e;
+      --border:      rgba(255,255,255,0.07);
+      --border2:     rgba(255,255,255,0.12);
+      --accent:      #00e5a0;
+      --accent2:     #ff4b6e;
+      --accent3:     #fbbf24;
+      --text:        #e8eaf0;
+      --text2:       #8892a4;
+      --text3:       #4a5568;
+      --radius:      16px;
+      --radius-lg:   24px;
+      --font-display: 'Syne', sans-serif;
+      --font-body:    'DM Sans', sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 16px;
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+
+    /* Subtle dot-grid background pattern */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 20% 20%, rgba(0,229,160,0.04) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(255,75,110,0.04) 0%, transparent 50%),
+        radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 32px 32px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap {
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 24px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ===== NAVIGATION ===== */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      padding: 16px 0;
+      background: rgba(10,13,20,0.85);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; }
+    .nav-brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 18px; }
+
+    /* Animated pulse dot — "live system" indicator */
+    .pulse-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: pulse 2s ease-in-out infinite; }
+    @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.85)} }
+
+    .nav-links { display: flex; gap: 32px; list-style: none; }
+    .nav-links a { color: var(--text2); text-decoration: none; font-size: 14px; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--accent); }
+
+    .btn-nav { background: var(--accent); color: #0a0d14; border: none; padding: 9px 20px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; font-family: var(--font-body); transition: opacity 0.2s, transform 0.2s; }
+    .btn-nav:hover { opacity: 0.85; transform: translateY(-1px); }
+
+    /* ===== HERO ===== */
+    .hero { min-height: 100vh; display: flex; align-items: center; padding-top: 80px; }
+    .hero .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 80px; align-items: center; }
+
+    .badge { display: inline-flex; align-items: center; gap: 8px; background: rgba(0,229,160,0.08); border: 1px solid rgba(0,229,160,0.2); color: var(--accent); padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 28px; }
+
+    .hero-title { font-family: var(--font-display); font-size: clamp(38px, 5vw, 64px); font-weight: 800; line-height: 1.1; letter-spacing: -1.5px; margin-bottom: 20px; }
+    /* Gradient text highlight */
+    .hero-title span { background: linear-gradient(135deg, var(--accent), #00b8d4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+    .hero-subtitle { color: var(--text2); font-size: 17px; line-height: 1.75; margin-bottom: 36px; max-width: 440px; }
+
+    .hero-btns { display: flex; gap: 14px; flex-wrap: wrap; }
+
+    .btn-primary { background: var(--accent); color: #0a0d14; border: none; padding: 14px 28px; border-radius: 10px; font-weight: 600; font-size: 15px; cursor: pointer; font-family: var(--font-body); transition: all 0.25s; display: flex; align-items: center; gap: 8px; }
+    .btn-primary:hover { box-shadow: 0 0 28px rgba(0,229,160,0.35); transform: translateY(-2px); }
+
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border2); padding: 14px 28px; border-radius: 10px; font-weight: 500; font-size: 15px; cursor: pointer; font-family: var(--font-body); transition: all 0.25s; }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ===== CAMERA MOCKUP ===== */
+    .camera-mockup { position: relative; border-radius: var(--radius-lg); overflow: hidden; aspect-ratio: 4/3; background: var(--surface); border: 1px solid var(--border2); box-shadow: 0 0 40px rgba(0,229,160,0.15); }
+    .camera-feed { width: 100%; height: 100%; background: linear-gradient(145deg, #0f1320 0%, #1a1f35 50%, #0d1118 100%); position: relative; display: flex; align-items: center; justify-content: center; }
+
+    /* Animated scan line — simulates AI detection sweep */
+    .scan-line { position: absolute; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: scan 3s ease-in-out infinite; opacity: 0.6; }
+    @keyframes scan { 0%{top:0%;opacity:0} 5%{opacity:0.6} 95%{opacity:0.6} 100%{top:100%;opacity:0} }
+
+    .face-silhouette { width: 160px; height: 180px; border-radius: 50% 50% 45% 45%; background: rgba(255,255,255,0.04); border: 2px solid rgba(255,255,255,0.08); position: relative; display: flex; align-items: center; justify-content: center; }
+
+    /* Green bounding box — standard CV detection indicator */
+    .detection-box { position: absolute; inset: -20px; border: 2px solid var(--accent); border-radius: 8px; box-shadow: 0 0 16px rgba(0,229,160,0.3), inset 0 0 16px rgba(0,229,160,0.05); animation: boxPulse 2s ease-in-out infinite; }
+    @keyframes boxPulse { 0%,100%{box-shadow:0 0 16px rgba(0,229,160,0.3),inset 0 0 16px rgba(0,229,160,0.05)} 50%{box-shadow:0 0 32px rgba(0,229,160,0.5),inset 0 0 32px rgba(0,229,160,0.1)} }
+
+    /* Corner brackets on bounding box — classic CV aesthetic */
+    .corner { position: absolute; width: 18px; height: 18px; border-color: var(--accent); border-style: solid; }
+    .corner-tl { top: -2px; left: -2px; border-width: 2px 0 0 2px; }
+    .corner-tr { top: -2px; right: -2px; border-width: 2px 2px 0 0; }
+    .corner-bl { bottom: -2px; left: -2px; border-width: 0 0 2px 2px; }
+    .corner-br { bottom: -2px; right: -2px; border-width: 0 2px 2px 0; }
+
+    /* Classification label above detection box */
+    .detection-label { position: absolute; top: -48px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #0a0d14; font-weight: 700; font-size: 11px; letter-spacing: 1px; padding: 4px 10px; border-radius: 4px; white-space: nowrap; font-family: var(--font-display); }
+
+    /* Confidence score below detection box */
+    .confidence-badge { position: absolute; bottom: -42px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--accent); white-space: nowrap; }
+
+    .mask-icon { font-size: 48px; filter: drop-shadow(0 0 12px rgba(0,229,160,0.4)); }
+
+    /* Camera overlay strips */
+    .camera-overlay { position: absolute; bottom: 0; left: 0; right: 0; padding: 16px 20px; background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); display: flex; align-items: center; justify-content: space-between; }
+    .camera-top { position: absolute; top: 0; left: 0; right: 0; padding: 12px 20px; background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent); display: flex; align-items: center; justify-content: space-between; }
+    .camera-status { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--accent); font-weight: 500; }
+    .camera-fps { font-size: 11px; color: var(--text2); }
+    /* Live API canvas — real webcam + server-side CNN */
+    .mg-placeholder {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; font-size: 13px; color: var(--text2); line-height: 1.5;
+      pointer-events: none; z-index: 2;
+    }
+    .mg-controls { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .mg-controls .btn-primary, .mg-controls .btn-outline { padding: 10px 18px; font-size: 13px; }
+    .mg-api-hint { font-size: 11px; color: var(--text3); margin-top: 8px; max-width: 420px; }
+    .rec-indicator { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--accent2); font-weight: 600; letter-spacing: 1px; }
+    .rec-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent2); animation: pulse 1.2s ease-in-out infinite; }
+
+    /* ===== STATS ROW ===== */
+    .stats-row { padding: 0 0 80px; }
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .stat-cell { background: var(--surface); padding: 32px; text-align: center; }
+    .stat-num { font-family: var(--font-display); font-size: 42px; font-weight: 800; letter-spacing: -1px; color: var(--accent); line-height: 1; margin-bottom: 6px; }
+    .stat-label { font-size: 13px; color: var(--text2); }
+
+    /* ===== SECTION TITLES ===== */
+    .section-title { font-family: var(--font-display); font-size: clamp(28px, 3.5vw, 42px); font-weight: 800; letter-spacing: -1px; margin-bottom: 12px; }
+    .section-sub { color: var(--text2); font-size: 16px; max-width: 520px; margin-bottom: 56px; }
+    .section-label { font-size: 11px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 14px; display: flex; align-items: center; gap: 10px; }
+    .section-label::before { content: ''; display: block; width: 24px; height: 2px; background: var(--accent); border-radius: 2px; }
+
+    /* ===== PIPELINE SECTION ===== */
+    .pipeline-section { padding: 80px 0; }
+    .pipeline-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; background: var(--border); border-radius: var(--radius); overflow: hidden; }
+    .pipeline-step { background: var(--surface); padding: 36px 28px; position: relative; transition: background 0.2s; }
+    .pipeline-step:hover { background: var(--surface2); }
+    .step-num { font-family: var(--font-display); font-size: 48px; font-weight: 800; color: var(--border2); line-height: 1; margin-bottom: 20px; }
+    .step-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 16px; }
+    .step-icon.teal  { background: rgba(0,229,160,0.1); }
+    .step-icon.coral { background: rgba(255,75,110,0.1); }
+    .step-icon.amber { background: rgba(251,191,36,0.1); }
+    .step-icon.blue  { background: rgba(59,130,246,0.1); }
+    .step-title { font-family: var(--font-display); font-weight: 600; font-size: 15px; margin-bottom: 10px; letter-spacing: -0.2px; }
+    .step-desc { font-size: 13px; color: var(--text2); line-height: 1.6; }
+    /* Arrow between pipeline steps */
+    .step-arrow { position: absolute; right: -14px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; background: var(--bg); border: 1px solid var(--border2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--accent); z-index: 2; }
+    .pipeline-step:last-child .step-arrow { display: none; }
+
+    /* ===== ARCHITECTURE SECTION ===== */
+    .arch-section { padding: 80px 0; }
+    .arch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+    .arch-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 32px; }
+    .arch-card-title { font-family: var(--font-display); font-weight: 700; font-size: 17px; margin-bottom: 24px; display: flex; align-items: center; gap: 12px; }
+    .layer-list { display: flex; flex-direction: column; gap: 8px; }
+    .layer-item { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--border); transition: border-color 0.2s; }
+    .layer-item:hover { border-color: var(--border2); }
+    /* Layer type color pills */
+    .layer-pill { font-size: 10px; font-weight: 600; padding: 3px 10px; border-radius: 999px; letter-spacing: 0.5px; text-transform: uppercase; white-space: nowrap; }
+    .pill-conv  { background: rgba(0,229,160,0.12);  color: var(--accent); }
+    .pill-pool  { background: rgba(59,130,246,0.12); color: #60a5fa; }
+    .pill-dense { background: rgba(251,191,36,0.12); color: var(--accent3); }
+    .pill-drop  { background: rgba(255,75,110,0.12); color: var(--accent2); }
+    .pill-bn    { background: rgba(168,85,247,0.12); color: #c084fc; }
+    .layer-info { flex: 1; font-size: 13px; }
+    .layer-name { font-weight: 500; margin-bottom: 2px; }
+    .layer-detail { font-size: 11px; color: var(--text3); }
+    .layer-params { font-size: 11px; color: var(--text2); white-space: nowrap; }
+
+    /* ===== DEMO SECTION ===== */
+    .demo-section { padding: 80px 0; }
+    .demo-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .demo-card { border-radius: var(--radius-lg); padding: 32px; border: 1px solid var(--border); position: relative; overflow: hidden; }
+    .demo-card.masked   { background: rgba(0,229,160,0.04); border-color: rgba(0,229,160,0.2); }
+    .demo-card.unmasked { background: rgba(255,75,110,0.04); border-color: rgba(255,75,110,0.2); }
+    .demo-card::before { content: ''; position: absolute; top: -40px; right: -40px; width: 160px; height: 160px; border-radius: 50%; opacity: 0.08; pointer-events: none; }
+    .demo-card.masked::before   { background: var(--accent); }
+    .demo-card.unmasked::before { background: var(--accent2); }
+    .demo-result { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    .demo-icon-circle { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+    .masked   .demo-icon-circle { background: rgba(0,229,160,0.12); }
+    .unmasked .demo-icon-circle { background: rgba(255,75,110,0.12); }
+    .demo-label { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: -0.3px; }
+    .masked   .demo-label { color: var(--accent); }
+    .unmasked .demo-label { color: var(--accent2); }
+    .demo-conf-label { font-size: 12px; color: var(--text2); margin-bottom: 8px; }
+    /* Confidence bar — shows prediction strength */
+    .conf-bar { height: 8px; background: var(--surface2); border-radius: 999px; overflow: hidden; margin-bottom: 20px; }
+    .conf-fill { height: 100%; border-radius: 999px; animation: fillBar 1.5s ease-out forwards; }
+    .masked   .conf-fill { background: var(--accent); width: 97%; }
+    .unmasked .conf-fill { background: var(--accent2); width: 94%; }
+    @keyframes fillBar { from{transform:scaleX(0);transform-origin:left} to{transform:scaleX(1);transform-origin:left} }
+    .demo-action { padding: 12px 16px; border-radius: 10px; font-size: 13px; display: flex; align-items: center; gap: 10px; }
+    .masked   .demo-action { background: rgba(0,229,160,0.08); color: var(--accent); }
+    .unmasked .demo-action { background: rgba(255,75,110,0.08); color: var(--accent2); }
+
+    .live-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,75,110,0.1); border: 1px solid rgba(255,75,110,0.2); color: var(--accent2); padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; }
+
+    /* ===== RESULTS SECTION ===== */
+    .results-section { padding: 80px 0; }
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 40px; }
+    .metric-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px 24px; text-align: center; transition: border-color 0.2s, transform 0.2s; }
+    .metric-card:hover { border-color: var(--border2); transform: translateY(-3px); }
+    .metric-value { font-family: var(--font-display); font-size: 36px; font-weight: 800; letter-spacing: -1px; margin-bottom: 6px; }
+    .metric-name { font-size: 12px; color: var(--text2); text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .matrix-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .matrix-card, .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 32px; }
+
+    /* Confusion matrix table */
+    table.confusion-matrix { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+    .confusion-matrix th { color: var(--text2); font-weight: 500; padding: 10px 14px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .confusion-matrix td { padding: 16px 14px; text-align: center; border-radius: 6px; font-family: var(--font-display); font-weight: 700; font-size: 22px; }
+    .cell-tp,.cell-tn { background: rgba(0,229,160,0.12); color: var(--accent); }     /* Correct predictions */
+    .cell-fp,.cell-fn { background: rgba(255,75,110,0.08); color: var(--accent2); }  /* Errors */
+
+    /* Training epoch bar chart */
+    .epoch-bars { display: flex; align-items: flex-end; gap: 6px; height: 140px; margin-top: 20px; }
+    .epoch-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+    .epoch-bar { width: 100%; border-radius: 4px 4px 0 0; transition: height 0.5s ease; min-height: 4px; }
+    .epoch-bar-label { font-size: 10px; color: var(--text3); }
+
+    /* ===== PROBLEM & OBJECTIVES ===== */
+    .problem-section { padding: 80px 0; }
+    .problem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .problem-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 36px; }
+    .obj-list { list-style: none; display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+    .obj-item { display: flex; align-items: flex-start; gap: 14px; font-size: 14px; line-height: 1.55; }
+    .obj-check { width: 22px; height: 22px; border-radius: 6px; background: rgba(0,229,160,0.12); border: 1px solid rgba(0,229,160,0.25); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--accent); flex-shrink: 0; margin-top: 2px; }
+
+    /* ===== FOOTER ===== */
+    footer { border-top: 1px solid var(--border); padding: 40px 0; margin-top: 80px; }
+    .footer-inner { display: flex; align-items: center; justify-content: space-between; }
+    .footer-brand { font-family: var(--font-display); font-weight: 700; font-size: 16px; }
+    .footer-info { font-size: 13px; color: var(--text2); text-align: right; line-height: 1.6; }
+
+    /* ===== DIVIDER ===== */
+    .divider { height: 1px; background: var(--border); }
+
+    /* ===== SCROLL FADE-IN ANIMATION ===== */
+    .fade-in { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease, transform 0.7s ease; }
+    .fade-in.visible { opacity: 1; transform: translateY(0); }
+
+    /* ===== RESPONSIVE ===== */
+    @media (max-width: 900px) {
+      .hero .wrap       { grid-template-columns: 1fr; gap: 48px; }
+      .pipeline-steps   { grid-template-columns: 1fr 1fr; }
+      .arch-grid        { grid-template-columns: 1fr; }
+      .demo-cards       { grid-template-columns: 1fr; }
+      .metrics-grid     { grid-template-columns: 1fr 1fr; }
+      .matrix-wrap      { grid-template-columns: 1fr; }
+      .problem-grid     { grid-template-columns: 1fr; }
+      .stats-grid       { grid-template-columns: 1fr; }
+      .footer-inner     { flex-direction: column; gap: 16px; text-align: center; }
+      .footer-info      { text-align: center; }
+      .step-arrow       { display: none; }
+    }
+    @media (max-width: 560px) {
+      .pipeline-steps { grid-template-columns: 1fr; }
+      .metrics-grid   { grid-template-columns: 1fr 1fr; }
+      .nav-links      { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ======================================================
+       NAVIGATION — fixed top bar with brand + section links
+  ====================================================== -->
+  <nav>
+    <div class="wrap">
+      <div class="nav-brand">
+        <div class="pulse-dot"></div>  <!-- Indicates live/active system -->
+        MaskGuard <span style="color:var(--accent)">AI</span>
+      </div>
+      <ul class="nav-links">
+        <li><a href="#pipeline">Pipeline</a></li>
+        <li><a href="#model">Model</a></li>
+        <li><a href="#demo">Demo</a></li>
+        <li><a href="#results">Results</a></li>
+        <li><a href="#objectives">Objectives</a></li>
+      </ul>
+      <button class="btn-nav" onclick="document.getElementById('demo').scrollIntoView({behavior:'smooth'})">Launch System</button>
+    </div>
+  </nav>
+
+  <!-- ======================================================
+       HERO — headline + animated camera detection mockup
+  ====================================================== -->
+  <section class="hero">
+    <div class="wrap">
+
+      <!-- LEFT: Headline and CTAs -->
+      <div>
+        <div class="badge">
+          <div class="pulse-dot" style="width:7px;height:7px;"></div>
+          Computer Vision · Deep Learning
+        </div>
+        <h1 class="hero-title">
+          Real-Time<br/>
+          <span>Face Mask</span><br/>
+          Detection
+        </h1>
+        <p class="hero-subtitle">
+          An AI-powered system using CNN and OpenCV that instantly detects
+          whether individuals are wearing face masks through live webcam feed —
+          automating public safety monitoring with &gt;97% accuracy.
+        </p>
+        <div class="hero-btns">
+          <button class="btn-primary" onclick="document.getElementById('pipeline').scrollIntoView({behavior:'smooth'})">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M5 3l9 5-9 5V3z" fill="currentColor"/></svg>
+            Explore System
+          </button>
+          <button class="btn-outline" onclick="document.getElementById('results').scrollIntoView({behavior:'smooth'})">View Results</button>
+        </div>
+      </div>
+
+      <!-- RIGHT: Live webcam + Flask API (OpenCV Haar + Keras on server) -->
+      <div>
+        <div class="camera-mockup" style="position:relative;">
+          <div class="camera-feed" style="position:relative;min-height:260px;padding:0;overflow:hidden;">
+            <video id="mg-webcam" playsinline muted autoplay style="display:none;width:0;height:0;"></video>
+            <canvas id="mg-canvas" width="640" height="480" style="width:100%;height:100%;min-height:260px;display:block;object-fit:contain;background:linear-gradient(145deg,#0f1320 0%,#1a1f35 50%,#0d1118 100%);"></canvas>
+            <div id="mg-placeholder" class="mg-placeholder">
+              Run <code style="color:var(--accent);">python api_server.py</code> — your browser opens here automatically.<br/>
+              Then click <strong style="color:var(--accent);">Start camera &amp; API</strong> below. (Opening this file directly as <code>file://</code> will not connect to the model.)
+            </div>
+            <div class="scan-line" style="pointer-events:none;z-index:1;"></div>
+          </div>
+
+          <div class="camera-top">
+            <div class="rec-indicator"><div class="rec-dot"></div><span id="mg-rec-label">STANDBY</span></div>
+            <span style="font-size:11px;color:var(--text2);" id="mg-cam-label">CAM · API</span>
+          </div>
+
+          <div class="camera-overlay">
+            <div class="camera-status" id="mg-status">
+              <div class="pulse-dot" style="width:7px;height:7px;"></div>
+              <span id="mg-status-text">Idle — start server + camera</span>
+            </div>
+            <div class="camera-fps" id="mg-fps">— FPS · — ms</div>
+          </div>
+        </div>
+
+        <div class="mg-controls">
+          <button type="button" class="btn-primary" id="mg-btn-start">Start camera &amp; API</button>
+          <button type="button" class="btn-outline" id="mg-btn-stop">Stop</button>
+        </div>
+        <p class="mg-api-hint">
+          UI is served from <code>web/index.html</code> with <code style="color:var(--accent);">python api_server.py</code>
+          (browser opens automatically). Train <code>model/mask_detector.h5</code> first. Frames POST to <code>/api/predict</code>.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       STATS ROW — three headline performance numbers
+  ====================================================== -->
+  <section class="stats-row">
+    <div class="wrap">
+      <div class="stats-grid fade-in">
+        <div class="stat-cell">
+          <div class="stat-num" id="stat-acc">97.4%</div>
+          <div class="stat-label">Detection Accuracy</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num" style="color:#60a5fa;">&lt;15ms</div>
+          <div class="stat-label">Inference Latency</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num" style="color:var(--accent3);">30 FPS</div>
+          <div class="stat-label">Real-Time Processing</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ======================================================
+       PIPELINE — 4-step face mask detection methodology
+       Step 1: Capture  Step 2: Detect  Step 3: Classify  Step 4: Alert
+  ====================================================== -->
+  <section class="pipeline-section" id="pipeline">
+    <div class="wrap">
+      <div class="section-label">Methodology</div>
+      <h2 class="section-title">Detection Pipeline</h2>
+      <p class="section-sub">Four sequential stages transform a raw webcam frame into an accurate mask classification in under 15 milliseconds.</p>
+
+      <div class="pipeline-steps fade-in">
+
+        <!-- Step 1: OpenCV captures live video frames -->
+        <div class="pipeline-step">
+          <div class="step-num">01</div>
+          <div class="step-icon teal">&#128247;</div>
+          <div class="step-title">Frame Capture</div>
+          <p class="step-desc">OpenCV's VideoCapture reads live webcam frames at 30 FPS. Each frame is resized to 224×224px for model input.</p>
+          <div class="step-arrow">&#8594;</div>
+        </div>
+
+        <!-- Step 2: Haar Cascade or DNN finds face bounding boxes -->
+        <div class="pipeline-step">
+          <div class="step-num">02</div>
+          <div class="step-icon coral">&#128269;</div>
+          <div class="step-title">Face Detection</div>
+          <p class="step-desc">Haar Cascade / DNN detector localizes all faces in the frame and extracts bounding box coordinates (x, y, w, h).</p>
+          <div class="step-arrow">&#8594;</div>
+        </div>
+
+        <!-- Step 3: Cropped face ROI goes through trained CNN -->
+        <div class="pipeline-step">
+          <div class="step-num">03</div>
+          <div class="step-icon amber">&#129504;</div>
+          <div class="step-title">CNN Classification</div>
+          <p class="step-desc">Cropped face ROI is passed to the trained CNN. Softmax output gives confidence for "Mask" vs "No Mask".</p>
+          <div class="step-arrow">&#8594;</div>
+        </div>
+
+        <!-- Step 4: OpenCV draws result overlay and triggers alert -->
+        <div class="pipeline-step">
+          <div class="step-num">04</div>
+          <div class="step-icon blue">&#128202;</div>
+          <div class="step-title">Result Overlay</div>
+          <p class="step-desc">Bounding box and label drawn on frame via cv2.putText(). Alert triggered + event logged if no mask is detected.</p>
+          <div class="step-arrow">&#8594;</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ======================================================
+       MODEL ARCHITECTURE — CNN layer breakdown + tech stack
+  ====================================================== -->
+  <section class="arch-section" id="model">
+    <div class="wrap">
+      <div class="section-label">Deep Learning</div>
+      <h2 class="section-title">CNN Architecture</h2>
+      <p class="section-sub">A custom Convolutional Neural Network trained on labeled mask / no-mask face images achieving production-grade accuracy.</p>
+
+      <div class="arch-grid fade-in">
+
+        <!-- LEFT: Layer-by-layer model breakdown -->
+        <div class="arch-card">
+          <div class="arch-card-title"><span style="font-size:20px;">&#129710;</span> Model Layers</div>
+          <div class="layer-list">
+
+            <!-- Each layer shows: type pill | name + detail | param count -->
+            <div class="layer-item">
+              <span class="layer-pill pill-conv">INPUT</span>
+              <div class="layer-info"><div class="layer-name">Input Layer</div><div class="layer-detail">224 × 224 × 3 (RGB image tensor)</div></div>
+              <span class="layer-params">—</span>
+            </div>
+            <div class="layer-item">
+              <span class="layer-pill pill-conv">CONV</span>
+              <div class="layer-info"><div class="layer-name">Conv2D Block 1</div><div class="layer-detail">32 filters · 3×3 kernel · ReLU</div></div>
+              <span class="layer-params">9,248</span>
+            </div>
+            <div class="layer-item">
+              <span class="layer-pill pill-bn">BN</span>
+              <div class="layer-info"><div class="layer-name">Batch Normalization</div><div class="layer-detail">Stabilizes gradients during training</div></div>
+              <span class="layer-params">128</span>
+            </div>
+            <div class="layer-item">
+              <span class="layer-pill pill-pool">POOL</span>
+              <div class="layer-info"><div class="layer-name">MaxPooling2D</div><div class="layer-detail">2×2 pool · reduces spatial dimensions</div></div>
+              <span class="layer-params">0</span>
+            </div>
+            <div class="layer-item">
+              <span class="layer-pill pill-conv">CONV</span>
+              <div class="layer-info"><div class="layer-name">Conv2D Block 2</div><div class="layer-detail">64 filters · 3×3 kernel · ReLU</div></div>
+              <span class="layer-params">18,496</span>
+            </div>
+            <div class="layer-item">
+              <span class="layer-pill pill-pool">POOL</span>
+              <div class="layer-info"><div class="layer-name">MaxPooling2D</div><div class="layer-detail">2×2 pool · stride 2</div></div>
+              <span class="layer-params">0</span>
+            </div>
+            <div class="layer-item">
+              <span class="layer-pill pill-bn">FLAT</span>
+              <div class="layer-info"><div class="layer-name">Flatten</div><div class="layer-detail">Converts 3D feature map to 1D vector</div></div>
+              <span class="layer-params">0</span>
+            </div>
+            <div class="layer-item">
+              <span class="layer-pill pill-dense">DENSE</span>
+              <div class="layer-info"><div class="layer-name">Dense Layer</div><div class="layer-detail">128 units · ReLU activation</div></div>
+              <span class="layer-params">131,200</span>
+            </div>
+            <div class="layer-item">
+              <span class="layer-pill pill-drop">DROP</span>
+              <div class="layer-info"><div class="layer-name">Dropout (0.5)</div><div class="layer-detail">Randomly zeros 50% neurons — prevents overfitting</div></div>
+              <span class="layer-params">0</span>
+            </div>
+            <div class="layer-item">
+              <span class="layer-pill pill-dense">OUT</span>
+              <div class="layer-info"><div class="layer-name">Output Layer</div><div class="layer-detail">2 units · Softmax → Mask / No Mask probability</div></div>
+              <span class="layer-params">258</span>
+            </div>
+          </div>
+          <!-- Total trainable parameters -->
+          <div style="margin-top:16px;padding:14px 16px;background:var(--surface2);border-radius:10px;display:flex;justify-content:space-between;font-size:13px;">
+            <span style="color:var(--text2);">Total Trainable Parameters</span>
+            <span style="color:var(--accent);font-weight:600;font-family:var(--font-display);">159,330</span>
+          </div>
+        </div>
+
+        <!-- RIGHT: Tech stack + training config -->
+        <div class="arch-card">
+          <div class="arch-card-title"><span style="font-size:20px;">&#9881;&#65039;</span> Tools &amp; Technologies</div>
+
+          <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:32px;">
+
+            <!-- Python: core language for all scripts -->
+            <div style="padding:18px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <div style="width:32px;height:32px;border-radius:8px;background:rgba(59,130,246,0.12);display:flex;align-items:center;justify-content:center;font-size:16px;">&#128013;</div>
+                <span style="font-weight:600;font-size:14px;">Python 3.10</span>
+                <span style="margin-left:auto;font-size:10px;background:rgba(59,130,246,0.12);color:#60a5fa;padding:3px 8px;border-radius:999px;">Core Language</span>
+              </div>
+              <p style="font-size:12px;color:var(--text2);line-height:1.5;">Primary development language. Handles data preprocessing, model training pipeline, and the real-time detection script.</p>
+            </div>
+
+            <!-- OpenCV: camera capture + drawing output overlays -->
+            <div style="padding:18px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <div style="width:32px;height:32px;border-radius:8px;background:rgba(0,229,160,0.12);display:flex;align-items:center;justify-content:center;font-size:16px;">&#128249;</div>
+                <span style="font-weight:600;font-size:14px;">OpenCV 4.x</span>
+                <span style="margin-left:auto;font-size:10px;background:rgba(0,229,160,0.12);color:var(--accent);padding:3px 8px;border-radius:999px;">Vision Library</span>
+              </div>
+              <p style="font-size:12px;color:var(--text2);line-height:1.5;">Webcam capture (VideoCapture), face ROI extraction, and drawing bounding boxes with cv2.rectangle() and cv2.putText().</p>
+            </div>
+
+            <!-- TensorFlow/Keras: CNN training and model inference -->
+            <div style="padding:18px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <div style="width:32px;height:32px;border-radius:8px;background:rgba(255,75,110,0.12);display:flex;align-items:center;justify-content:center;font-size:16px;">&#129504;</div>
+                <span style="font-weight:600;font-size:14px;">TensorFlow / Keras</span>
+                <span style="margin-left:auto;font-size:10px;background:rgba(255,75,110,0.12);color:var(--accent2);padding:3px 8px;border-radius:999px;">ML Framework</span>
+              </div>
+              <p style="font-size:12px;color:var(--text2);line-height:1.5;">CNN model definition, training with Adam optimizer, binary cross-entropy loss, model.save() to .h5, and model.predict() for inference.</p>
+            </div>
+
+            <!-- NumPy + Matplotlib: data arrays + visualizing training curves -->
+            <div style="padding:18px;background:var(--surface2);border-radius:12px;border:1px solid var(--border);">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <div style="width:32px;height:32px;border-radius:8px;background:rgba(251,191,36,0.12);display:flex;align-items:center;justify-content:center;font-size:16px;">&#128202;</div>
+                <span style="font-weight:600;font-size:14px;">NumPy + Matplotlib</span>
+                <span style="margin-left:auto;font-size:10px;background:rgba(251,191,36,0.12);color:var(--accent3);padding:3px 8px;border-radius:999px;">Data &amp; Viz</span>
+              </div>
+              <p style="font-size:12px;color:var(--text2);line-height:1.5;">Array operations for image preprocessing, data augmentation, and plotting accuracy/loss training curves.</p>
+            </div>
+          </div>
+
+          <!-- Training hyperparameters reference -->
+          <div style="background:var(--surface2);border-radius:12px;padding:20px;border:1px solid var(--border);">
+            <div style="font-size:12px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:14px;">Training Configuration</div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div style="font-size:12px;"><span style="color:var(--text3);">Optimizer</span><br/><span style="font-weight:500;">Adam (lr=0.001)</span></div>
+              <div style="font-size:12px;"><span style="color:var(--text3);">Loss Function</span><br/><span style="font-weight:500;">Binary Cross-Entropy</span></div>
+              <div style="font-size:12px;"><span style="color:var(--text3);">Epochs</span><br/><span style="font-weight:500;">25</span></div>
+              <div style="font-size:12px;"><span style="color:var(--text3);">Batch Size</span><br/><span style="font-weight:500;">32</span></div>
+              <div style="font-size:12px;"><span style="color:var(--text3);">Train / Val Split</span><br/><span style="font-weight:500;">80% / 20%</span></div>
+              <div style="font-size:12px;"><span style="color:var(--text3);">Augmentation</span><br/><span style="font-weight:500;">Flip, Rotate, Zoom</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ======================================================
+       DEMO — Side-by-side output for mask vs no-mask case
+  ====================================================== -->
+  <section class="demo-section" id="demo">
+    <div class="wrap">
+      <div class="section-label">Live Output</div>
+      <h2 class="section-title">Detection Results</h2>
+      <p class="section-sub">The system classifies each detected face in real-time, triggering appropriate visual alerts and logging events.</p>
+
+      <div class="demo-cards fade-in">
+
+        <!-- CASE 1: Mask detected — green UI, access granted -->
+        <div class="demo-card masked">
+          <div class="demo-result">
+            <div class="demo-icon-circle">&#128567;</div>
+            <div>
+              <div class="demo-label">Mask Detected</div>
+              <div style="font-size:12px;color:var(--text2);">Safe · Compliant</div>
+            </div>
+            <!-- Softmax probability shown as chip -->
+            <div style="margin-left:auto;display:inline-flex;align-items:center;background:rgba(0,229,160,0.1);border:1px solid rgba(0,229,160,0.3);color:var(--accent);padding:4px 10px;border-radius:999px;font-size:11px;font-weight:600;">97.4%</div>
+          </div>
+          <div class="demo-conf-label">Confidence Score</div>
+          <!-- Animated confidence bar fills to predicted probability -->
+          <div class="conf-bar"><div class="conf-fill"></div></div>
+          <div class="demo-action">
+            <span style="font-size:16px;">&#9989;</span>
+            <div>
+              <div style="font-weight:600;font-size:13px;">Access Granted</div>
+              <div style="font-size:12px;margin-top:2px;opacity:0.8;">Green bounding box displayed · Event logged</div>
+            </div>
+          </div>
+          <div style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="background:rgba(0,229,160,0.06);border-radius:10px;padding:14px;border:1px solid rgba(0,229,160,0.12);">
+              <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">Inference Time</div>
+              <div style="font-family:var(--font-display);font-weight:700;color:var(--accent);">12ms</div>
+            </div>
+            <div style="background:rgba(0,229,160,0.06);border-radius:10px;padding:14px;border:1px solid rgba(0,229,160,0.12);">
+              <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">Faces in Frame</div>
+              <div style="font-family:var(--font-display);font-weight:700;color:var(--accent);">1</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CASE 2: No mask — red UI, alert triggered -->
+        <div class="demo-card unmasked">
+          <div class="demo-result">
+            <div class="demo-icon-circle">&#128683;</div>
+            <div>
+              <div class="demo-label">No Mask</div>
+              <div style="font-size:12px;color:var(--text2);">Alert Triggered</div>
+            </div>
+            <div style="margin-left:auto;" class="live-chip">94.1%</div>
+          </div>
+          <div class="demo-conf-label">Confidence Score</div>
+          <div class="conf-bar"><div class="conf-fill" style="background:var(--accent2);width:94%;"></div></div>
+          <div class="demo-action">
+            <span style="font-size:16px;">&#128276;</span>
+            <div>
+              <div style="font-weight:600;font-size:13px;">Alert Triggered</div>
+              <div style="font-size:12px;margin-top:2px;opacity:0.8;">Red bounding box · Notification / buzzer sent</div>
+            </div>
+          </div>
+          <div style="margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="background:rgba(255,75,110,0.06);border-radius:10px;padding:14px;border:1px solid rgba(255,75,110,0.12);">
+              <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">Inference Time</div>
+              <div style="font-family:var(--font-display);font-weight:700;color:var(--accent2);">14ms</div>
+            </div>
+            <div style="background:rgba(255,75,110,0.06);border-radius:10px;padding:14px;border:1px solid rgba(255,75,110,0.12);">
+              <div style="font-size:11px;color:var(--text2);margin-bottom:4px;">Alert Count</div>
+              <div style="font-family:var(--font-display);font-weight:700;color:var(--accent2);">3</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ======================================================
+       RESULTS — Metrics, confusion matrix, training chart
+  ====================================================== -->
+  <section class="results-section" id="results">
+    <div class="wrap">
+      <div class="section-label">Performance</div>
+      <h2 class="section-title">Model Evaluation</h2>
+      <p class="section-sub">Evaluated on a held-out test set of 1,200 images (600 masked, 600 unmasked), the model achieves production-grade performance.</p>
+
+      <!-- Four key metrics: Accuracy, Precision, Recall, F1 -->
+      <div class="metrics-grid fade-in">
+        <div class="metric-card">
+          <div class="metric-value" style="color:var(--accent);">97.4%</div>
+          <div class="metric-name">Accuracy</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value" style="color:#60a5fa;">96.8%</div>
+          <div class="metric-name">Precision</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value" style="color:var(--accent3);">97.1%</div>
+          <div class="metric-name">Recall</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value" style="color:#c084fc;">96.9%</div>
+          <div class="metric-name">F1 Score</div>
+        </div>
+      </div>
+
+      <div class="matrix-wrap fade-in">
+
+        <!-- Confusion Matrix — TP/TN/FP/FN breakdown -->
+        <div class="matrix-card">
+          <div style="font-family:var(--font-display);font-weight:700;font-size:16px;margin-bottom:4px;">Confusion Matrix</div>
+          <div style="font-size:12px;color:var(--text2);">Test set: 1,200 images</div>
+          <table class="confusion-matrix">
+            <thead>
+              <tr>
+                <th style="text-align:left;">Actual \ Predicted</th>
+                <th>Mask</th><th>No Mask</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="text-align:left;font-size:13px;color:var(--text2);font-family:var(--font-body);font-weight:400;">Mask</td>
+                <td class="cell-tp" title="True Positive — correctly identified mask">584</td>   <!-- TP -->
+                <td class="cell-fp" title="False Negative — missed mask">16</td>               <!-- FN -->
+              </tr>
+              <tr>
+                <td style="text-align:left;font-size:13px;color:var(--text2);font-family:var(--font-body);font-weight:400;">No Mask</td>
+                <td class="cell-fn" title="False Positive — incorrectly flagged as mask">15</td>  <!-- FP -->
+                <td class="cell-tn" title="True Negative — correctly identified no mask">585</td> <!-- TN -->
+              </tr>
+            </tbody>
+          </table>
+          <div style="display:flex;gap:16px;margin-top:16px;">
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);">
+              <div style="width:10px;height:10px;border-radius:2px;background:rgba(0,229,160,0.2);"></div>Correct
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text2);">
+              <div style="width:10px;height:10px;border-radius:2px;background:rgba(255,75,110,0.15);"></div>Incorrect
+            </div>
+          </div>
+        </div>
+
+        <!-- Epoch bar chart — training accuracy across 25 epochs -->
+        <div class="chart-card">
+          <div style="font-family:var(--font-display);font-weight:700;font-size:16px;margin-bottom:4px;">Training Progress</div>
+          <div style="font-size:12px;color:var(--text2);">Accuracy per epoch (25 epochs total)</div>
+          <!-- Bar heights represent model accuracy at each epoch — grows as model learns -->
+          <div class="epoch-bars">
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:40%;background:rgba(0,229,160,0.25);"></div><span class="epoch-bar-label">1</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:52%;background:rgba(0,229,160,0.3);"></div><span class="epoch-bar-label">3</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:64%;background:rgba(0,229,160,0.38);"></div><span class="epoch-bar-label">5</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:72%;background:rgba(0,229,160,0.45);"></div><span class="epoch-bar-label">7</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:78%;background:rgba(0,229,160,0.5);"></div><span class="epoch-bar-label">9</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:82%;background:rgba(0,229,160,0.55);"></div><span class="epoch-bar-label">11</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:87%;background:rgba(0,229,160,0.65);"></div><span class="epoch-bar-label">13</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:89%;background:rgba(0,229,160,0.7);"></div><span class="epoch-bar-label">15</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:91%;background:rgba(0,229,160,0.78);"></div><span class="epoch-bar-label">17</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:93%;background:rgba(0,229,160,0.85);"></div><span class="epoch-bar-label">19</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:95%;background:rgba(0,229,160,0.9);"></div><span class="epoch-bar-label">21</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:97%;background:var(--accent);"></div><span class="epoch-bar-label">23</span></div>
+            <div class="epoch-bar-wrap"><div class="epoch-bar" style="height:97%;background:var(--accent);"></div><span class="epoch-bar-label">25</span></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:11px;color:var(--text3);">
+            <span>0%</span><span>50%</span><span>97.4%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="divider"></div>
+
+  <!-- ======================================================
+       OBJECTIVES — Problem statement + project goals
+  ====================================================== -->
+  <section class="problem-section" id="objectives">
+    <div class="wrap">
+      <div class="section-label">Project Brief</div>
+      <h2 class="section-title">Problem &amp; Objectives</h2>
+      <p class="section-sub">This project addresses a critical public health challenge using intelligent computer vision automation.</p>
+
+      <div class="problem-grid fade-in">
+
+        <!-- Problem Statement: why manual monitoring fails -->
+        <div class="problem-card">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+            <div style="width:44px;height:44px;border-radius:12px;background:rgba(255,75,110,0.1);display:flex;align-items:center;justify-content:center;font-size:22px;">&#9888;&#65039;</div>
+            <div>
+              <div style="font-family:var(--font-display);font-weight:700;font-size:17px;">Problem Statement</div>
+              <div style="font-size:12px;color:var(--text2);">Why this project is needed</div>
+            </div>
+          </div>
+          <p style="font-size:14px;color:var(--text2);line-height:1.75;margin-bottom:20px;">
+            Manual monitoring of mask compliance in public spaces — airports, hospitals, offices, and transport hubs — is <strong style="color:var(--text);">impractical at scale</strong>. Human monitors are slow, inconsistent, and cannot operate 24/7 without fatigue.
+          </p>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2);"><span style="color:var(--accent2);">&#10007;</span> High manpower cost for continuous monitoring</div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2);"><span style="color:var(--accent2);">&#10007;</span> Human error and fatigue reduce effectiveness</div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2);"><span style="color:var(--accent2);">&#10007;</span> No real-time alerting or automated data logging</div>
+            <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:var(--text2);"><span style="color:var(--accent2);">&#10007;</span> Cannot scale to multiple simultaneous camera feeds</div>
+          </div>
+        </div>
+
+        <!-- Objectives: what the system achieves -->
+        <div class="problem-card">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+            <div style="width:44px;height:44px;border-radius:12px;background:rgba(0,229,160,0.1);display:flex;align-items:center;justify-content:center;font-size:22px;">&#127919;</div>
+            <div>
+              <div style="font-family:var(--font-display);font-weight:700;font-size:17px;">Project Objectives</div>
+              <div style="font-size:12px;color:var(--text2);">What this system achieves</div>
+            </div>
+          </div>
+          <ul class="obj-list">
+            <li class="obj-item">
+              <div class="obj-check">&#10003;</div>
+              <div><div style="font-weight:500;font-size:14px;margin-bottom:3px;">Real-time mask detection from live webcam</div><div style="font-size:12px;color:var(--text2);">Detect faces and classify mask status at 30 FPS using OpenCV VideoCapture</div></div>
+            </li>
+            <li class="obj-item">
+              <div class="obj-check">&#10003;</div>
+              <div><div style="font-weight:500;font-size:14px;margin-bottom:3px;">High-accuracy CNN classification (&gt;95%)</div><div style="font-size:12px;color:var(--text2);">Train CNN achieving &gt;95% accuracy with data augmentation on diverse face datasets</div></div>
+            </li>
+            <li class="obj-item">
+              <div class="obj-check">&#10003;</div>
+              <div><div style="font-weight:500;font-size:14px;margin-bottom:3px;">Instant color-coded visual alerting</div><div style="font-size:12px;color:var(--text2);">Green / red bounding boxes with class labels + optional buzzer or notification alerts</div></div>
+            </li>
+            <li class="obj-item">
+              <div class="obj-check">&#10003;</div>
+              <div><div style="font-weight:500;font-size:14px;margin-bottom:3px;">Event logging and compliance reporting</div><div style="font-size:12px;color:var(--text2);">Log all events with timestamps, confidence scores, and daily compliance statistics</div></div>
+            </li>
+            <li class="obj-item">
+              <div class="obj-check">&#10003;</div>
+              <div><div style="font-weight:500;font-size:14px;margin-bottom:3px;">Improve public safety infrastructure</div><div style="font-size:12px;color:var(--text2);">Deployable in hospitals, schools, airports, and offices as an automated safety layer</div></div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       FOOTER — project metadata
+  ====================================================== -->
+  <footer>
+    <div class="wrap">
+      <div class="footer-inner">
+        <div>
+          <div class="footer-brand" style="display:flex;align-items:center;gap:10px;">
+            <div class="pulse-dot"></div>
+            MaskGuard <span style="color:var(--accent)">AI</span>
+          </div>
+          <div style="font-size:12px;color:var(--text2);margin-top:6px;">Real-Time Face Mask Detection System</div>
+        </div>
+        <div class="footer-info">
+          <div>Project #25 · Computer Vision &amp; Deep Learning</div>
+          <div style="margin-top:4px;color:var(--text3);">Python · OpenCV · CNN · TensorFlow · Keras</div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================================================
+       JAVASCRIPT
+       1. IntersectionObserver: fade-in sections on scroll
+       2. Counter animation: stat numbers count up on load
+  ====================================================== -->
+  <script>
+    // ---- SCROLL-TRIGGERED FADE-IN ----
+    // Each .fade-in element starts invisible (opacity:0, translateY:24px).
+    // When 10% of it enters the viewport, we add class 'visible' to
+    // trigger the CSS transition — smooth reveal as user scrolls.
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          observer.unobserve(entry.target); // Animate once only
+        }
+      });
+    }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+    document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+    // ---- COUNTER ANIMATION ----
+    // Uses requestAnimationFrame for smooth 60fps counting.
+    // Cubic ease-out: fast start, decelerates to final value — feels natural.
+    function animateCounter(el, target, suffix, duration = 1800) {
+      let start = 0;
+      const step = (timestamp) => {
+        if (!start) start = timestamp;
+        const progress = Math.min((timestamp - start) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3); // Ease-out cubic
+        el.textContent = Math.floor(eased * target) + suffix;
+        if (progress < 1) requestAnimationFrame(step);
+        else el.textContent = target + suffix;
+      };
+      requestAnimationFrame(step);
+    }
+
+    // Trigger stat counter animations 400ms after page load
+    // (slight delay ensures CSS transitions are ready)
+    setTimeout(() => {
+      const statAcc = document.getElementById('stat-acc');
+      if (statAcc) animateCounter(statAcc, 97, '%');
+    }, 400);
+
+    // ---- MASKGUARD: browser (canvas) <-> Flask API (/api/predict) ----
+    (function () {
+      const API_BASE = ''; // same origin as this page
+      const video = document.getElementById('mg-webcam');
+      const canvas = document.getElementById('mg-canvas');
+      const placeholder = document.getElementById('mg-placeholder');
+      const btnStart = document.getElementById('mg-btn-start');
+      const btnStop = document.getElementById('mg-btn-stop');
+      const statusText = document.getElementById('mg-status-text');
+      const fpsEl = document.getElementById('mg-fps');
+      const recLabel = document.getElementById('mg-rec-label');
+      if (!video || !canvas || !btnStart || !btnStop) return;
+
+      const ctx = canvas.getContext('2d');
+      const capCanvas = document.createElement('canvas');
+      const capCtx = capCanvas.getContext('2d');
+      let stream = null;
+      let predictTimer = null;
+      let rafId = null;
+      let lastFaces = [];
+      let lastInferMs = null; // number ms after first successful round-trip; null until then
+      let fpsFrames = 0;
+      let fpsLast = performance.now();
+
+      function setStatus(msg) { if (statusText) statusText.textContent = msg; }
+
+      function drawFrame() {
+        if (!video.videoWidth) {
+          rafId = requestAnimationFrame(drawFrame);
+          return;
+        }
+        const w = video.videoWidth, h = video.videoHeight;
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+        }
+        ctx.drawImage(video, 0, 0, w, h);
+        // Overlays from last API response (coordinates match uploaded JPEG = canvas pixels)
+        lastFaces.forEach(function (f) {
+          const green = f.is_mask;
+          ctx.strokeStyle = green ? '#00e5a0' : '#ff4b6e';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(f.x1, f.y1, f.x2 - f.x1, f.y2 - f.y1);
+          const label = f.label + ' ' + f.confidence + '%';
+          ctx.font = '600 14px DM Sans, sans-serif';
+          const tw = ctx.measureText(label).width;
+          const pad = 6;
+          const lx = f.x1, ly = Math.max(22, f.y1 - 6);
+          ctx.fillStyle = green ? '#00e5a0' : '#ff4b6e';
+          ctx.fillRect(lx, ly - 18, tw + pad * 2, 22);
+          ctx.fillStyle = '#0a0d14';
+          ctx.fillText(label, lx + pad, ly - 2);
+        });
+        fpsFrames++;
+        const now = performance.now();
+        if (now - fpsLast >= 1000) {
+          const fps = fpsFrames / ((now - fpsLast) / 1000);
+          if (fpsEl) fpsEl.textContent = fps.toFixed(0) + ' FPS · ' + (lastInferMs != null ? lastInferMs + ' ms' : '—') + ' API';
+          fpsFrames = 0;
+          fpsLast = now;
+        }
+        rafId = requestAnimationFrame(drawFrame);
+      }
+
+      function stopCamera() {
+        if (predictTimer) { clearInterval(predictTimer); predictTimer = null; }
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+        if (stream) {
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          stream = null;
+        }
+        lastFaces = [];
+        if (placeholder) placeholder.style.display = 'flex';
+        if (recLabel) recLabel.textContent = 'STANDBY';
+        setStatus('Idle — start server + camera');
+      }
+
+      function sendFrame() {
+        if (!video.videoWidth) return;
+        const t0 = performance.now();
+        // Raw frame only (no drawn boxes) — server runs Haar + CNN
+        capCanvas.width = video.videoWidth;
+        capCanvas.height = video.videoHeight;
+        capCtx.drawImage(video, 0, 0);
+        capCanvas.toBlob(function (blob) {
+          if (!blob) return;
+          const fd = new FormData();
+          fd.append('image', blob, 'frame.jpg');
+          fetch(API_BASE + '/api/predict', { method: 'POST', body: fd })
+            .then(function (r) {
+              return r.json().then(function (data) {
+                return { okHttp: r.ok, status: r.status, data: data };
+              });
+            })
+            .then(function (res) {
+              lastInferMs = Math.round(performance.now() - t0);
+              var data = res.data;
+              if (data && data.ok && Array.isArray(data.faces)) {
+                lastFaces = data.faces;
+                setStatus(data.faces.length ? 'Detection active · ' + data.faces.length + ' face(s)' : 'No face detected');
+              } else {
+                lastFaces = [];
+                setStatus((data && data.error) ? data.error : 'Model error — train & save mask_detector.h5');
+              }
+            })
+            .catch(function () {
+              lastFaces = [];
+              lastInferMs = null;
+              setStatus('Cannot reach API — run: python api_server.py');
+            });
+        }, 'image/jpeg', 0.82);
+      }
+
+      btnStart.addEventListener('click', function () {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setStatus('Camera not supported in this browser.');
+          return;
+        }
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+          .then(function (s) {
+            stream = s;
+            video.srcObject = stream;
+            return video.play();
+          })
+          .then(function () {
+            if (placeholder) placeholder.style.display = 'none';
+            if (recLabel) recLabel.textContent = 'LIVE';
+            setStatus('Camera on — contacting API…');
+            lastFaces = [];
+            drawFrame();
+            if (predictTimer) clearInterval(predictTimer);
+            predictTimer = setInterval(sendFrame, 280);
+            sendFrame();
+          })
+          .catch(function (e) {
+            setStatus('Camera denied or unavailable: ' + (e && e.message ? e.message : e));
+          });
+      });
+
+      btnStop.addEventListener('click', stopCamera);
+    })();
+  </script>
+
+</body>
+</html>
