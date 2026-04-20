@@ -20,7 +20,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from tensorflow.keras.models import load_model
+
+from keras_model_load import load_mask_model
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 MODEL_PATH = SCRIPT_DIR / "model" / "mask_detector.h5"
@@ -61,7 +62,7 @@ def load_mask_model(model_path: Path):
     """
     if not model_path.is_file():
         raise FileNotFoundError(f"Model not found: {model_path}. Train with: python train_model.py")
-    return load_model(model_path)
+    return load_mask_model(model_path)
 
 
 def preprocess_face_roi(bgr_roi: np.ndarray) -> np.ndarray:

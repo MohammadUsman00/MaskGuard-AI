@@ -25,7 +25,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from tensorflow.keras.models import load_model
+
+from keras_model_load import load_mask_model
 
 # ---------------------------------------------------------------------------
 # Paths (script-relative, works no matter the current working directory)
@@ -95,7 +96,7 @@ def load_mask_model(model_path: Path):
         raise FileNotFoundError(
             f"Model not found: {model_path}\nTrain first: python train_model.py"
         )
-    return load_model(model_path)
+    return load_mask_model(model_path)
 
 
 def preprocess_face_roi(bgr_roi: np.ndarray) -> np.ndarray:

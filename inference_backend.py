@@ -12,7 +12,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from tensorflow.keras.models import load_model
+
+from keras_model_load import load_mask_model
 
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -44,7 +45,7 @@ def get_model():
                 raise FileNotFoundError(
                     f"Model not found: {MODEL_PATH}. Train with: python train_model.py"
                 )
-            _model = load_model(MODEL_PATH)
+            _model = load_mask_model(MODEL_PATH)
         return _model
 
 

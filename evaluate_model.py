@@ -29,7 +29,7 @@ from sklearn.metrics import (
     recall_score,
 )
 from sklearn.model_selection import train_test_split
-from tensorflow.keras.models import load_model
+from keras_model_load import load_mask_model
 from tensorflow.keras.utils import to_categorical
 
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -166,7 +166,7 @@ def main() -> int:
         return 1
 
     try:
-        model = load_model(MODEL_PATH)
+        model = load_mask_model(MODEL_PATH)
     except OSError as exc:
         print(f"[ERROR] Failed to load model: {exc}", file=sys.stderr)
         return 1
